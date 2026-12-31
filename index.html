@@ -59,18 +59,20 @@
       gap: 8px;
       position: relative;
       z-index: 10;
+      flex-wrap: wrap;
     }
 
     .topbar-left, .topbar-right {
       display: flex;
       align-items: center;
       gap: 8px;
+      flex-wrap: wrap;
     }
 
     .mode-pill {
-      padding: 6px 14px;
+      padding: 6px 12px;
       border-radius: 999px;
-      font-size: 0.85rem;
+      font-size: 0.82rem;
       font-weight: 800;
       letter-spacing: 0.06em;
       text-transform: uppercase;
@@ -92,6 +94,16 @@
       color: #cffafe;
     }
 
+    .roster-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--neon-gold);
+      background: rgba(250, 204, 21, 0.12);
+      border: 1px solid rgba(250, 204, 21, 0.42);
+    }
+
     .icon-btn {
       background: var(--glass-bg);
       border: 1px solid var(--glass-border);
@@ -103,7 +115,7 @@
       cursor: pointer;
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
-      transition: transform 0.15s ease, opacity 0.2s ease;
+      transition: transform 0.15s ease, opacity 0.2s ease, background 0.2s ease, border-color 0.2s ease;
       display: inline-flex;
       align-items: center;
       gap: 6px;
@@ -116,6 +128,19 @@
     .icon-btn:disabled {
       opacity: 0.45;
       cursor: not-allowed;
+    }
+
+    .abc-btn {
+      text-transform: lowercase;
+      letter-spacing: 0.06em;
+      font-weight: 700;
+    }
+
+    .abc-btn.active {
+      color: #fde68a;
+      background: rgba(255, 46, 147, 0.24);
+      border-color: rgba(255, 46, 147, 0.65);
+      box-shadow: 0 0 12px rgba(255, 46, 147, 0.3);
     }
 
     /* Main Container */
@@ -417,7 +442,7 @@
       margin-top: 6px;
     }
 
-    /* Flip Card (neutro senza colori di livello) */
+    /* Flip Card */
     .card-scene {
       width: 100%;
       perspective: 1200px;
@@ -467,12 +492,6 @@
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
       gap: 20px;
       justify-content: space-between;
-    }
-
-    .card-player {
-      font-size: 1.45rem;
-      font-weight: 900;
-      margin-bottom: 10px;
     }
 
     .card-text {
@@ -570,8 +589,10 @@
     <div class="topbar-left">
       <button id="btnHome" class="icon-btn">🏠 Home</button>
       <span id="modeBadge" class="mode-pill" style="display:none;"></span>
+      <span id="rosterBadge" class="roster-pill">Tutti (5)</span>
     </div>
     <div class="topbar-right">
+      <button id="btnAbc" class="icon-btn abc-btn" type="button" title="Attiva/disattiva modalità senza Stefano" aria-pressed="false">abc</button>
       <button id="btnSound" class="icon-btn">🔊 Audio</button>
       <button id="btnReset" class="icon-btn">🔄 Nuova partita</button>
     </div>
@@ -584,6 +605,7 @@
         <div class="brand-badge">Serata tra amici ✨</div>
         <h1 class="game-title">Obbligo o Verità</h1>
         <p class="game-subtitle">Scegli la modalità e lascia decidere la ruota. Ogni giocatore ha un solo <strong>Bevo e salto 🍹</strong> per tutta la partita.</p>
+
         <div class="home-buttons">
           <button id="btnStartObbligo" class="btn btn-obbligo">🔥 OBBLIGO</button>
           <button id="btnStartVerita" class="btn btn-verita">💬 VERITÀ</button>
@@ -629,7 +651,6 @@
           <div id="cardFront" class="card-face card-front">
             <div id="cardModeTag" class="card-mode-tag">OBBLIGO</div>
             <div>
-              <div id="cardPlayer" class="card-player"></div>
               <div id="cardText" class="card-text"></div>
             </div>
             <div></div>
@@ -672,53 +693,103 @@
     (function () {
       "use strict";
 
-      /* Spicchi disegnati in senso orario a partire dall'alto (0° = puntatore) */
-      const PLAYERS = ["Marianna", "Roberto", "Davide", "Stefano", "Alessia"];
-      const SLICE_COLORS = ["#ff2e93", "#7c3aed", "#06b6d4", "#ec4899", "#9333ea"];
-      const SLICE_DEG = 360 / PLAYERS.length; // 72°
+      const ROSTERS = {
+        all: {
+          label: "Tutti (5)",
+          players: ["Marianna", "Roberto", "Davide", "Stefano", "Alessia"],
+          colors: ["#ff2e93", "#7c3aed", "#06b6d4", "#ec4899", "#9333ea"],
+          obblighi: [
+            { player: "Roberto", text: "Fai un complimento sincero alla persona alla tua sinistra guardandola negli occhi." },
+            { player: "Marianna", text: "Scegli qualcuno e imita il suo modo di flirtare per 30 secondi." },
+            { player: "Alessia", text: "Lascia che il gruppo scelga una persona: dovrai parlarle per 5 minuti come se foste a un primo appuntamento." },
+            { player: "Stefano", text: "Tieni lo sguardo fisso negli occhi di una persona per un minuto senza ridere." },
+            { player: "Davide", text: "Siediti accanto alla persona che trovi più attraente per i prossimi tre turni." },
+            { player: "Marianna", text: "Dai un bacio sulla guancia alla persona che trovi più attraente nel gruppo." },
+            { player: "Alessia", text: "Sussurra all'orecchio di qualcuno una cosa che trovi particolarmente attraente di lui/lei." },
+            { player: "Stefano", text: "Manda un messaggio a una persona che ti interessa, senza poterlo cancellare o modificare dopo averlo inviato." },
+            { player: "Roberto", text: "Scegli una persona e falle tre domande: una romantica, una imbarazzante e una a cui non si può rispondere con una sola parola." },
+            { player: "Davide", text: "Racconta a una persona presente quale sarebbe la prima cosa che noteresti di lei se vi incontraste per la prima volta." },
+            { player: "Alessia", text: "Rimani dieci minuti in una stanza con la persona che trovi più attraente." },
+            { player: "Marianna", text: "Se entrambi siete d'accordo, scambia un bacio sulle labbra con una persona scelta dal gruppo." },
+            { player: "Stefano", text: "Scegli qualcuno e ricrea con lui/lei una scena romantica da film." },
+            { player: "Davide", text: "Scegli una persona e confessale una cosa che pensi di lei ma non hai mai detto." }
+          ],
+          verita: [
+            { player: "Roberto", text: "Qual è la bugia più grande che hai raccontato ai tuoi genitori?" },
+            { player: "Alessia", text: "Qual è la cosa più imbarazzante che hai fatto per conquistare qualcuno?" },
+            { player: "Stefano", text: "Chi del gruppo pensi ti conosca meno di quanto creda?" },
+            { player: "Davide", text: "Chi tra i presenti consideri fisicamente più attraente?" },
+            { player: "Roberto", text: "Hai mai avuto una cotta per il/la partner di un tuo amico/a?" },
+            { player: "Marianna", text: "Hai mai baciato qualcuno di cui ti vergogni?" },
+            { player: "Alessia", text: "Hai mai avuto un rapporto o una frequentazione che hai tenuto completamente segreta?" },
+            { player: "Davide", text: "Hai mai avuto una frequentazione con due persone contemporaneamente?" },
+            { player: "Stefano", text: "Qual è il segreto più grande che nascondi ai tuoi amici?" },
+            { player: "Roberto", text: "Hai mai avuto un momento di intimità con una persona senza voler iniziare una relazione?" },
+            { player: "Stefano", text: "Qual è la cosa più trasgressiva che hai fatto in una frequentazione?" },
+            { player: "Marianna", text: "Hai mai immaginato di avere una situazione intima con qualcuno presente?" },
+            { player: "Roberto", text: "Qual è il posto più insolito in cui hai avuto un momento intimo con qualcuno?" },
+            { player: "Davide", text: "Andresti a letto con qualcuno presente in questa stanza?" },
+            { player: "Alessia", text: "Preferiresti avere una relazione con qualcuno presente o vivere un'avventura senza impegno? Con chi?" }
+          ]
+        },
+        no_stefano: {
+          label: "Senza Stefano (4)",
+          players: ["Marianna", "Roberto", "Davide", "Alessia"],
+          colors: ["#ff2e93", "#7c3aed", "#06b6d4", "#ec4899"],
+          obblighi: [
+            { player: "Roberto", text: "Fai un complimento sincero alla persona alla tua sinistra guardandola negli occhi." },
+            { player: "Marianna", text: "Scegli qualcuno e imita il suo modo di flirtare per 30 secondi." },
+            { player: "Alessia", text: "Lascia che il gruppo scelga una persona: dovrai parlarle per 5 minuti come se foste a un primo appuntamento." },
+            { player: "Marianna", text: "Tieni lo sguardo fisso negli occhi di una persona per un minuto senza ridere." },
+            { player: "Davide", text: "Siediti accanto alla persona che trovi più attraente per i prossimi tre turni." },
+            { player: "Marianna", text: "Dai un bacio sulla guancia alla persona che trovi più attraente nel gruppo." },
+            { player: "Alessia", text: "Sussurra all'orecchio di qualcuno una cosa che trovi particolarmente attraente di lui/lei." },
+            { player: "Roberto", text: "Manda un messaggio a una persona che ti interessa, senza poterlo cancellare o modificare dopo averlo inviato." },
+            { player: "Roberto", text: "Scegli una persona e falle tre domande: una romantica, una imbarazzante e una a cui non si può rispondere con una sola parola." },
+            { player: "Davide", text: "Racconta a una persona presente quale sarebbe la prima cosa che noteresti di lei se vi incontraste per la prima volta." },
+            { player: "Alessia", text: "Rimani dieci minuti in una stanza con la persona che trovi più attraente." },
+            { player: "Marianna", text: "Se entrambi siete d'accordo, scambia un bacio sulle labbra con una persona scelta dal gruppo." },
+            { player: "Roberto", text: "Scegli qualcuno e ricrea con lui/lei una scena romantica da film." },
+            { player: "Davide", text: "Scegli una persona e confessale una cosa che pensi di lei ma non hai mai detto." }
+          ],
+          verita: [
+            { player: "Roberto", text: "Qual è la bugia più grande che hai raccontato ai tuoi genitori?" },
+            { player: "Alessia", text: "Qual è la cosa più imbarazzante che hai fatto per conquistare qualcuno?" },
+            { player: "Davide", text: "Chi del gruppo pensi ti conosca meno di quanto creda?" },
+            { player: "Davide", text: "Chi tra i presenti consideri fisicamente più attraente?" },
+            { player: "Roberto", text: "Hai mai avuto una cotta per il/la partner di un tuo amico/a?" },
+            { player: "Marianna", text: "Hai mai baciato qualcuno di cui ti vergogni?" },
+            { player: "Marianna", text: "Hai mai avuto un rapporto o una frequentazione che hai tenuto completamente segreta?" },
+            { player: "Alessia", text: "Hai mai avuto una frequentazione con due persone contemporaneamente?" },
+            { player: "Davide", text: "Qual è il segreto più grande che nascondi ai tuoi amici?" },
+            { player: "Marianna", text: "Hai mai avuto un momento di intimità con una persona senza voler iniziare una relazione?" },
+            { player: "Roberto", text: "Qual è la cosa più trasgressiva che hai fatto in una frequentazione?" },
+            { player: "Alessia", text: "Hai mai immaginato di avere una situazione intima con qualcuno presente?" },
+            { player: "Marianna", text: "Qual è il posto più insolito in cui hai avuto un momento intimo con qualcuno?" },
+            { player: "Roberto", text: "Andresti a letto con qualcuno presente in questa stanza?" },
+            { player: "Davide", text: "Preferiresti avere una relazione con qualcuno presente o vivere un'avventura senza impegno? Con chi?" }
+          ]
+        }
+      };
 
-      /* Ordine ESATTO come da Regole app.pdf (senza etichette di difficoltà) */
-      const OBBLIGHI = [
-        { player: "Roberto", text: "Fai un complimento sincero alla persona alla tua sinistra guardandola negli occhi." },
-        { player: "Marianna", text: "Scegli qualcuno e imita il suo modo di flirtare per 30 secondi." },
-        { player: "Alessia", text: "Lascia che il gruppo scelga una persona: dovrai parlarle per 5 minuti come se foste a un primo appuntamento." },
-        { player: "Stefano", text: "Tieni lo sguardo fisso negli occhi di una persona per un minuto senza ridere." },
-        { player: "Davide", text: "Siediti accanto alla persona che trovi più attraente per i prossimi tre turni." },
-        { player: "Marianna", text: "Dai un bacio sulla guancia alla persona che trovi più attraente nel gruppo." },
-        { player: "Alessia", text: "Sussurra all'orecchio di qualcuno una cosa che trovi particolarmente attraente di lui/lei." },
-        { player: "Stefano", text: "Manda un messaggio a una persona che ti interessa, senza poterlo cancellare o modificare dopo averlo inviato." },
-        { player: "Roberto", text: "Scegli una persona e falle tre domande: una romantica, una imbarazzante e una a cui non si può rispondere con una sola parola." },
-        { player: "Davide", text: "Racconta a una persona presente quale sarebbe la prima cosa che noteresti di lei se vi incontraste per la prima volta." },
-        { player: "Alessia", text: "Rimani dieci minuti in una stanza con la persona che trovi più attraente, per forza del sesso opposto." },
-        { player: "Marianna", text: "Se entrambi siete d'accordo, scambia un bacio sulle labbra con una persona scelta dal gruppo." },
-        { player: "Stefano", text: "Scegli qualcuno e ricrea con lui/lei una scena romantica da film." },
-        { player: "Davide", text: "Scegli una persona e confessale una cosa che pensi di lei ma non hai mai detto." }
-      ];
+      const STORAGE_KEY = "obbligo_o_verita_state_v7";
 
-      const VERITA = [
-        { player: "Roberto", text: "Qual è la bugia più grande che hai raccontato ai tuoi genitori?" },
-        { player: "Alessia", text: "Qual è la cosa più imbarazzante che hai fatto per conquistare qualcuno?" },
-        { player: "Stefano", text: "Chi del gruppo pensi ti conosca meno di quanto creda?" },
-        { player: "Davide", text: "Chi tra i presenti consideri fisicamente più attraente?" },
-        { player: "Roberto", text: "Hai mai avuto una cotta per il/la partner di un tuo amico/a?" },
-        { player: "Marianna", text: "Hai mai baciato qualcuno di cui ti vergogni?" },
-        { player: "Stefano", text: "Andresti a letto con qualcuno presente in questa stanza?" },
-        { player: "Alessia", text: "Hai mai avuto una frequentazione con due persone contemporaneamente?" },
-        { player: "Davide", text: "Qual è il segreto più grande che nascondi ai tuoi amici?" },
-        { player: "Roberto", text: "Hai mai avuto un momento di intimità con una persona senza voler iniziare una relazione?" },
-        { player: "Marianna", text: "Qual è la cosa più trasgressiva che hai fatto in una frequentazione?" },
-        { player: "Davide", text: "Hai mai immaginato di avere una situazione intima con qualcuno presente?" },
-        { player: "Roberto", text: "Qual è il posto più insolito in cui hai avuto un momento intimo con qualcuno?" },
-        { player: "Marianna", text: "Hai mai avuto un rapporto o una frequentazione che hai tenuto completamente segreta?" },
-        { player: "Stefano", text: "Preferiresti avere una relazione con qualcuno presente o vivere un'avventura senza impegno? Con chi?" }
-      ];
-
-      const STORAGE_KEY = "obbligo_o_verita_state_v2";
+      function makeEmptyRosterProgress(rosterKey) {
+        const roster = ROSTERS[rosterKey];
+        const usedDrink = {};
+        roster.players.forEach(p => { usedDrink[p] = false; });
+        return { obbligoIdx: 0, veritaIdx: 0, usedDrink };
+      }
 
       function defaultState() {
-        const usedDrink = {};
-        PLAYERS.forEach(p => { usedDrink[p] = false; });
-        return { obbligoIdx: 0, veritaIdx: 0, usedDrink, soundOn: true };
+        return {
+          rosterKey: "all",
+          soundOn: true,
+          progress: {
+            all: makeEmptyRosterProgress("all"),
+            no_stefano: makeEmptyRosterProgress("no_stefano")
+          }
+        };
       }
 
       function loadState() {
@@ -726,12 +797,29 @@
           const raw = localStorage.getItem(STORAGE_KEY);
           if (!raw) return defaultState();
           const p = JSON.parse(raw);
-          const base = defaultState();
+          const rosterKey = (p.rosterKey === "no_stefano" || p.rosterKey === "all") ? p.rosterKey : "all";
+
+          function sanitizeProg(key) {
+            const r = ROSTERS[key];
+            const src = (p.progress && p.progress[key]) || {};
+            const usedDrink = {};
+            r.players.forEach(name => {
+              usedDrink[name] = Boolean(src.usedDrink && src.usedDrink[name]);
+            });
+            return {
+              obbligoIdx: Number.isInteger(src.obbligoIdx) ? Math.max(0, Math.min(r.obblighi.length, src.obbligoIdx)) : 0,
+              veritaIdx: Number.isInteger(src.veritaIdx) ? Math.max(0, Math.min(r.verita.length, src.veritaIdx)) : 0,
+              usedDrink
+            };
+          }
+
           return {
-            obbligoIdx: Number.isInteger(p.obbligoIdx) ? Math.max(0, Math.min(OBBLIGHI.length, p.obbligoIdx)) : 0,
-            veritaIdx: Number.isInteger(p.veritaIdx) ? Math.max(0, Math.min(VERITA.length, p.veritaIdx)) : 0,
-            usedDrink: Object.assign(base.usedDrink, p.usedDrink || {}),
-            soundOn: typeof p.soundOn === "boolean" ? p.soundOn : true
+            rosterKey,
+            soundOn: typeof p.soundOn === "boolean" ? p.soundOn : true,
+            progress: {
+              all: sanitizeProg("all"),
+              no_stefano: sanitizeProg("no_stefano")
+            }
           };
         } catch (e) {
           return defaultState();
@@ -758,8 +846,10 @@
         allDone: document.getElementById("screenAllDone")
       };
 
+      const btnAbc = document.getElementById("btnAbc");
       const btnHome = document.getElementById("btnHome");
       const modeBadge = document.getElementById("modeBadge");
+      const rosterBadge = document.getElementById("rosterBadge");
       const btnSound = document.getElementById("btnSound");
       const btnReset = document.getElementById("btnReset");
       const btnStartObbligo = document.getElementById("btnStartObbligo");
@@ -772,7 +862,6 @@
       const btnReveal = document.getElementById("btnReveal");
       const btnDrink = document.getElementById("btnDrink");
       const flipCard = document.getElementById("flipCard");
-      const cardPlayer = document.getElementById("cardPlayer");
       const cardText = document.getElementById("cardText");
       const cardModeTag = document.getElementById("cardModeTag");
       const btnNextTurn = document.getElementById("btnNextTurn");
@@ -781,6 +870,10 @@
       const btnDoneHome = document.getElementById("btnDoneHome");
       const btnFinalNewGame = document.getElementById("btnFinalNewGame");
       const bonusGrid = document.getElementById("bonusGrid");
+
+      function getRoster() { return ROSTERS[state.rosterKey]; }
+      function getProg() { return state.progress[state.rosterKey]; }
+      function getSliceDeg() { return 360 / getRoster().players.length; }
 
       /* Audio */
       let audioCtx = null;
@@ -829,17 +922,19 @@
 
       /* Draw Wheel */
       function drawWheel() {
+        const roster = getRoster();
+        const players = roster.players;
         const ctx = wheelCanvas.getContext("2d");
         const size = wheelCanvas.width;
         const cx = size / 2;
         const cy = size / 2;
         const r = size / 2 - 4;
-        const sliceRad = (2 * Math.PI) / PLAYERS.length;
+        const sliceRad = (2 * Math.PI) / players.length;
         const startOffset = -Math.PI / 2;
 
         ctx.clearRect(0, 0, size, size);
 
-        PLAYERS.forEach((name, i) => {
+        players.forEach((name, i) => {
           const a0 = startOffset + i * sliceRad;
           const a1 = a0 + sliceRad;
 
@@ -847,7 +942,7 @@
           ctx.moveTo(cx, cy);
           ctx.arc(cx, cy, r, a0, a1);
           ctx.closePath();
-          ctx.fillStyle = SLICE_COLORS[i];
+          ctx.fillStyle = roster.colors[i % roster.colors.length];
           ctx.fill();
 
           ctx.lineWidth = 6;
@@ -874,10 +969,19 @@
         screens[key].classList.add("active");
       }
 
+      function renderRosterUI() {
+        const isNoStefano = state.rosterKey === "no_stefano";
+        rosterBadge.textContent = getRoster().label;
+        btnAbc.classList.toggle("active", isNoStefano);
+        btnAbc.setAttribute("aria-pressed", String(isNoStefano));
+      }
+
       function renderBonusBar() {
+        const prog = getProg();
+        const players = getRoster().players;
         bonusGrid.innerHTML = "";
-        PLAYERS.forEach(p => {
-          const used = !!state.usedDrink[p];
+        players.forEach(p => {
+          const used = !!prog.usedDrink[p];
           const chip = document.createElement("div");
           chip.className = "bonus-chip" + (used ? " used" : "");
           chip.innerHTML = `${used ? "✓" : "🍹"} <span>${p}</span>`;
@@ -905,14 +1009,40 @@
         btnSwitchMode.disabled = disabled;
         btnReset.disabled = disabled;
         btnSound.disabled = disabled;
+        btnAbc.disabled = disabled;
       }
 
-      function getCurrentList() { return currentMode === "obbligo" ? OBBLIGHI : VERITA; }
-      function getCurrentIdx() { return currentMode === "obbligo" ? state.obbligoIdx : state.veritaIdx; }
+      function getCurrentList() {
+        const r = getRoster();
+        return currentMode === "obbligo" ? r.obblighi : r.verita;
+      }
+
+      function getCurrentIdx() {
+        const p = getProg();
+        return currentMode === "obbligo" ? p.obbligoIdx : p.veritaIdx;
+      }
+
       function advanceIdx() {
-        if (currentMode === "obbligo") state.obbligoIdx = Math.min(OBBLIGHI.length, state.obbligoIdx + 1);
-        else state.veritaIdx = Math.min(VERITA.length, state.veritaIdx + 1);
+        const r = getRoster();
+        const p = getProg();
+        if (currentMode === "obbligo") p.obbligoIdx = Math.min(r.obblighi.length, p.obbligoIdx + 1);
+        else p.veritaIdx = Math.min(r.verita.length, p.veritaIdx + 1);
         saveState();
+      }
+
+      function setRoster(rosterKey) {
+        if (isSpinning || state.rosterKey === rosterKey) return;
+        state.rosterKey = rosterKey;
+        currentItem = null;
+        currentRotation = 0;
+        wheelCanvas.style.transform = "rotate(0deg)";
+        saveState();
+        renderRosterUI();
+        renderBonusBar();
+        drawWheel();
+        if (currentMode && !screens.home.classList.contains("active")) {
+          openMode(currentMode);
+        }
       }
 
       function openMode(mode) {
@@ -920,7 +1050,10 @@
         currentMode = mode;
         updateModeUI();
 
-        if (state.obbligoIdx >= OBBLIGHI.length && state.veritaIdx >= VERITA.length) {
+        const r = getRoster();
+        const p = getProg();
+
+        if (p.obbligoIdx >= r.obblighi.length && p.veritaIdx >= r.verita.length) {
           showScreen("allDone");
           launchConfetti(180);
           return;
@@ -947,15 +1080,18 @@
         if (idx >= list.length) { openMode(currentMode); return; }
 
         currentItem = list[idx];
-        const targetIndex = PLAYERS.indexOf(currentItem.player);
+        const players = getRoster().players;
+        const targetIndex = players.indexOf(currentItem.player);
         if (targetIndex === -1) return;
 
         isSpinning = true;
         setControlsDisabled(true);
         ensureAudio();
 
-        const sliceCenter = targetIndex * SLICE_DEG + SLICE_DEG / 2;
-        const safeJitter = (Math.random() - 0.5) * 36;
+        const sliceDeg = getSliceDeg();
+        const maxJitter = Math.min(18, sliceDeg * 0.25);
+        const sliceCenter = targetIndex * sliceDeg + sliceDeg / 2;
+        const safeJitter = (Math.random() - 0.5) * 2 * maxJitter;
         const angleInSlice = sliceCenter + safeJitter;
 
         const targetMod = (360 - angleInSlice + 360) % 360;
@@ -969,7 +1105,7 @@
         const duration = 4500;
         const startTime = performance.now();
 
-        let lastSlice = Math.floor(((((-startRotation) % 360) + 360) % 360) / SLICE_DEG);
+        let lastSlice = Math.floor(((((-startRotation) % 360) + 360) % 360) / sliceDeg);
 
         function animate(now) {
           const progress = Math.min((now - startTime) / duration, 1);
@@ -977,7 +1113,7 @@
           wheelCanvas.style.transform = `rotate(${angle}deg)`;
 
           const norm = (((-angle) % 360) + 360) % 360;
-          const sliceNow = Math.floor(norm / SLICE_DEG);
+          const sliceNow = Math.floor(norm / sliceDeg);
           if (sliceNow !== lastSlice) {
             lastSlice = sliceNow;
             playTick();
@@ -1001,11 +1137,12 @@
 
       function showExtractedPlayer() {
         const player = currentItem.player;
+        const prog = getProg();
         extractedName.textContent = player;
         btnReveal.textContent = currentMode === "obbligo" ? "Mostra l'obbligo" : "Mostra la domanda";
         btnReveal.className = currentMode === "obbligo" ? "btn btn-obbligo" : "btn btn-verita";
 
-        if (state.usedDrink[player]) {
+        if (prog.usedDrink[player]) {
           btnDrink.disabled = true;
           btnDrink.textContent = "Bonus già usato";
         } else {
@@ -1018,7 +1155,6 @@
       function revealCard() {
         if (!currentItem) return;
         flipCard.classList.remove("is-flipped");
-        cardPlayer.textContent = currentItem.player;
         cardText.textContent = currentItem.text;
         cardModeTag.textContent = currentMode === "obbligo" ? "OBBLIGO" : "VERITÀ";
         showScreen("card");
@@ -1026,8 +1162,9 @@
       }
 
       function useDrinkAndSkip() {
-        if (!currentItem || state.usedDrink[currentItem.player]) return;
-        state.usedDrink[currentItem.player] = true;
+        const prog = getProg();
+        if (!currentItem || prog.usedDrink[currentItem.player]) return;
+        prog.usedDrink[currentItem.player] = true;
         advanceIdx();
         renderBonusBar();
         currentItem = null;
@@ -1087,6 +1224,10 @@
       }
 
       /* Events */
+      btnAbc.addEventListener("click", () => {
+        setRoster(state.rosterKey === "no_stefano" ? "all" : "no_stefano");
+      });
+
       btnStartObbligo.addEventListener("click", () => openMode("obbligo"));
       btnStartVerita.addEventListener("click", () => openMode("verita"));
       btnHome.addEventListener("click", () => { if (!isSpinning) { currentMode = null; updateModeUI(); showScreen("home"); } });
@@ -1106,18 +1247,23 @@
       function resetGame() {
         if (isSpinning) return;
         if (!confirm("Vuoi iniziare una nuova partita? Tutti i progressi e i bonus verranno azzerati.")) return;
-        state = Object.assign(defaultState(), { soundOn: state.soundOn });
+        state = Object.assign(defaultState(), { soundOn: state.soundOn, rosterKey: state.rosterKey });
         saveState();
         currentItem = null;
         currentMode = null;
+        currentRotation = 0;
+        wheelCanvas.style.transform = "rotate(0deg)";
         updateModeUI();
+        renderRosterUI();
         renderBonusBar();
+        drawWheel();
         showScreen("home");
       }
       btnReset.addEventListener("click", resetGame);
       btnFinalNewGame.addEventListener("click", resetGame);
 
       /* Init */
+      renderRosterUI();
       drawWheel();
       btnSound.textContent = state.soundOn ? "🔊 Audio" : "🔇 Muto";
       renderBonusBar();
